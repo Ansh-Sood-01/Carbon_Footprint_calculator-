@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EcoTrace — Carbon Footprint Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --forest:#0d2818; --moss:#1a3d26; --leaf:#2d6a4f; --fern:#40916c;
+      --mint:#74c69d; --sage:#b7e4c7; --cream:#f4f0e6; --sand:#e9d8a6;
+      --ember:#ee9b00; --fire:#ca6702; --white:#fdfcf8;
+      --card-bg:rgba(6,14,9,0.65); --glass:rgba(255,255,255,0.05);
+      --border:rgba(116,198,157,0.17);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'DM Sans',sans-serif;background:#000508;color:var(--cream);min-height:100vh;overflow-x:hidden}
+
+    #bg3d{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+    #ui{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:0 20px 80px}
+
+    header{text-align:center;padding:60px 20px 36px}
+    .logo-icon{font-size:3rem;margin-bottom:14px;display:inline-block;animation:pulse 3s ease-in-out infinite}
+    @keyframes pulse{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
+    header h1{
+      font-family:'Playfair Display',serif;font-size:clamp(2.4rem,6vw,3.8rem);font-weight:900;
+      letter-spacing:-1px;line-height:1.1;
+      background:linear-gradient(135deg,var(--sage) 0%,var(--mint) 50%,var(--sand) 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    header p{margin-top:14px;font-size:1.05rem;color:rgba(244,240,230,.58);font-weight:300}
+
+    .progress-wrap{margin:0 0 32px}
+    .progress-labels{display:flex;justify-content:space-between;margin-bottom:10px;font-size:.72rem;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:rgba(116,198,157,.4)}
+    .progress-labels span.active{color:var(--mint)}
+    .progress-track{height:4px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
+    .progress-fill{height:100%;background:linear-gradient(90deg,var(--fern),var(--mint));border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1);box-shadow:0 0 12px rgba(116,198,157,.4)}
+
+    .step{display:none;animation:fadeSlide .5s ease forwards}
+    .step.active{display:block}
+    @keyframes fadeSlide{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+    .card{
+      background:var(--card-bg);border:1px solid var(--border);border-radius:20px;
+      padding:30px 34px;margin-bottom:18px;
+      backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+      box-shadow:0 8px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .card-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;color:var(--sage);margin-bottom:22px;display:flex;align-items:center;gap:10px}
+
+    .field{margin-bottom:20px}
+    .field label{display:block;font-size:.88rem;font-weight:500;color:rgba(244,240,230,.7);margin-bottom:8px}
+    .field label span{color:var(--mint);font-size:.75rem;font-weight:400;margin-left:4px}
+    input[type="number"],select{
+      width:100%;padding:13px 16px;background:rgba(3,10,6,.7);border:1px solid var(--border);
+      border-radius:10px;color:var(--cream);font-family:'DM Sans',sans-serif;font-size:.95rem;
+      outline:none;transition:border-color .3s,box-shadow .3s;-webkit-appearance:none
+    }
+    input[type="number"]:focus,select:focus{border-color:var(--mint);box-shadow:0 0 0 3px rgba(116,198,157,.13)}
+    select option{background:#030a06;color:var(--cream)}
+    .field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media(max-width:560px){.field-row{grid-template-columns:1fr}}
+
+    .slider-wrap{display:flex;align-items:center;gap:14px}
+    input[type="range"]{flex:1;-webkit-appearance:none;height:5px;border-radius:99px;background:rgba(255,255,255,.1);outline:none;cursor:pointer}
+    input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px rgba(116,198,157,.55);transition:transform .2s}
+    input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.2)}
+    .slider-val{min-width:56px;text-align:right;font-size:.95rem;font-weight:600;color:var(--mint)}
+
+    .radio-group{display:flex;flex-wrap:wrap;gap:9px;margin-top:4px}
+    .radio-pill{display:none}
+    .radio-pill+label{padding:8px 17px;border:1px solid var(--border);border-radius:99px;font-size:.85rem;font-weight:500;color:rgba(244,240,230,.52);cursor:pointer;transition:all .25s;user-select:none}
+    .radio-pill:checked+label{background:var(--fern);border-color:var(--mint);color:var(--white);box-shadow:0 0 14px rgba(116,198,157,.2)}
+    .radio-pill+label:hover{border-color:rgba(116,198,157,.4);color:var(--cream)}
+
+    .btn-row{display:flex;gap:14px;margin-top:8px}
+    .btn{padding:13px 30px;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:.95rem;font-weight:600;border:none;cursor:pointer;transition:all .25s;letter-spacing:.3px}
+    .btn-primary{background:linear-gradient(135deg,var(--fern),var(--mint));color:var(--forest);box-shadow:0 4px 20px rgba(64,145,108,.36)}
+    .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(64,145,108,.48)}
+    .btn-secondary{background:transparent;color:var(--mint);border:1px solid var(--border)}
+    .btn-secondary:hover{background:rgba(116,198,157,.08);border-color:var(--mint)}
+
+    #results{display:none;animation:fadeSlide .6s ease forwards}
+    .result-hero{text-align:center;padding:38px 20px 28px;background:var(--card-bg);border:1px solid var(--border);border-radius:20px;margin-bottom:18px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+    .result-hero h2{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:400;color:rgba(244,240,230,.52);margin-bottom:6px}
+    .total-co2{font-family:'Playfair Display',serif;font-size:clamp(3rem,10vw,5.5rem);font-weight:900;line-height:1;transition:color .5s}
+    .co2-unit{font-size:1.4rem;font-weight:400;color:var(--mint)}
+    .result-verdict{margin-top:14px;font-size:1rem;font-weight:500;padding:8px 20px;border-radius:99px;display:inline-block}
+    .verdict-low{background:rgba(45,106,79,.4);color:var(--sage);border:1px solid rgba(116,198,157,.28)}
+    .verdict-mid{background:rgba(202,103,2,.25);color:var(--sand);border:1px solid rgba(238,155,0,.28)}
+    .verdict-high{background:rgba(174,32,18,.25);color:#f4a28c;border:1px solid rgba(174,32,18,.38)}
+
+    .compare-bar-wrap{margin-top:22px}
+    .compare-bar-label{font-size:.75rem;color:rgba(244,240,230,.42);margin-bottom:6px;text-align:left}
+    .compare-row{display:flex;justify-content:space-between;font-size:.72rem;color:rgba(244,240,230,.36);margin-bottom:4px}
+    .compare-bar{height:8px;background:rgba(255,255,255,.05);border-radius:99px;overflow:hidden;margin-bottom:8px}
+    .compare-fill{height:100%;border-radius:99px;animation:grow-bar 1.2s cubic-bezier(.4,0,.2,1) forwards}
+    @keyframes grow-bar{from{width:0}}
+    .bar-you{background:linear-gradient(90deg,var(--fern),var(--mint))}
+    .bar-india{background:rgba(238,155,0,.7)}
+    .bar-world{background:rgba(174,32,18,.6)}
+
+    .breakdown-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:13px;margin-bottom:18px}
+    .breakdown-card{background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:18px;text-align:center;transition:transform .2s;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+    .breakdown-card:hover{transform:translateY(-3px)}
+    .breakdown-card .bicon{font-size:1.6rem;margin-bottom:8px;display:block}
+    .breakdown-card .bval{font-size:1.5rem;font-weight:700;color:var(--mint)}
+    .breakdown-card .blabel{font-size:.72rem;color:rgba(244,240,230,.42);margin-top:2px;text-transform:uppercase;letter-spacing:.8px}
+
+    .chart-section{background:var(--card-bg);border:1px solid var(--border);border-radius:20px;padding:26px;margin-bottom:18px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+    .chart-section h3{width:100%;font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--sage);margin-bottom:4px}
+    .donut-legend{flex:1;min-width:150px}
+    .legend-item{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:.85rem}
+    .legend-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+
+    .tips-section{background:var(--card-bg);border:1px solid var(--border);border-radius:20px;padding:26px 30px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+    .tips-section h3{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--sage);margin-bottom:18px}
+    .tip-item{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+    .tip-item:last-child{border-bottom:none}
+    .tip-icon{font-size:1.25rem;flex-shrink:0;margin-top:2px}
+    .tip-body strong{display:block;font-size:.9rem;margin-bottom:4px;color:var(--cream)}
+    .tip-body p{font-size:.81rem;color:rgba(244,240,230,.48);line-height:1.5}
+    .tip-save{display:inline-block;margin-top:5px;font-size:.74rem;font-weight:600;color:var(--mint);background:rgba(64,145,108,.14);padding:2px 10px;border-radius:99px}
+
+    .recalc-btn{width:100%;margin-top:20px}
+    .calculating{display:none;text-align:center;padding:60px 20px}
+    .spin{width:48px;height:48px;border-radius:50%;border:3px solid rgba(116,198,157,.2);border-top-color:var(--mint);animation:spin .8s linear infinite;margin:0 auto 16px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    footer{text-align:center;padding:28px 20px;font-size:.75rem;color:rgba(244,240,230,.26)}
+    footer a{color:rgba(116,198,157,.42);text-decoration:none}
+    .tooltip{position:relative;display:inline-block;cursor:help}
+    .tooltip::after{content:attr(data-tip);position:absolute;bottom:130%;left:50%;transform:translateX(-50%);background:#030a06;border:1px solid var(--border);color:var(--cream);font-size:.75rem;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;z-index:10}
+    .tooltip:hover::after{opacity:1}
+  </style>
+</head>
+<body>
+
+<canvas id="bg3d"></canvas>
+
+<div id="ui">
+  <header>
+    <div class="logo-icon">🌿</div>
+    <h1>EcoTrace</h1>
+    <p>Estimate your personal carbon footprint and discover ways to reduce it</p>
+  </header>
+
+  <div id="questionnaire">
+    <div class="progress-wrap">
+      <div class="progress-labels">
+        <span id="pl-1" class="active">Transport</span>
+        <span id="pl-2">Home Energy</span>
+        <span id="pl-3">Diet</span>
+        <span id="pl-4">Lifestyle</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:25%"></div>
+      </div>
+    </div>
+
+    <!-- STEP 1 -->
+    <div class="step active" id="step-1">
+      <div class="card">
+        <div class="card-title"><span>🚗</span> Transportation</div>
+        <div class="field">
+          <label>How do you primarily commute?</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="transport" id="t1" value="car_petrol"><label for="t1">🚗 Petrol Car</label>
+            <input type="radio" class="radio-pill" name="transport" id="t2" value="car_diesel"><label for="t2">🚙 Diesel Car</label>
+            <input type="radio" class="radio-pill" name="transport" id="t3" value="car_ev"><label for="t3">⚡ Electric Car</label>
+            <input type="radio" class="radio-pill" name="transport" id="t4" value="bike"><label for="t4">🏍️ Motorbike</label>
+            <input type="radio" class="radio-pill" name="transport" id="t5" value="public" checked><label for="t5">🚌 Public Transport</label>
+            <input type="radio" class="radio-pill" name="transport" id="t6" value="cycle"><label for="t6">🚲 Cycling / Walk</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Weekly driving distance <span>(km)</span></label>
+          <div class="slider-wrap">
+            <input type="range" id="driveKm" min="0" max="1000" value="150" step="10" oninput="document.getElementById('driveKmVal').textContent=this.value+' km'">
+            <span class="slider-val" id="driveKmVal">150 km</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Short-haul flights per year <span class="tooltip" data-tip="Flights under 3 hours">ℹ️</span></label>
+          <div class="slider-wrap">
+            <input type="range" id="flightsShort" min="0" max="20" value="2" oninput="document.getElementById('fsVal').textContent=this.value">
+            <span class="slider-val" id="fsVal">2</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Long-haul flights per year <span class="tooltip" data-tip="Flights over 6 hours">ℹ️</span></label>
+          <div class="slider-wrap">
+            <input type="range" id="flightsLong" min="0" max="10" value="1" oninput="document.getElementById('flVal').textContent=this.value">
+            <span class="slider-val" id="flVal">1</span>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="nextStep(2)">Next: Home Energy →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step" id="step-2">
+      <div class="card">
+        <div class="card-title"><span>🏠</span> Home Energy</div>
+        <div class="field-row">
+          <div class="field">
+            <label>Monthly electricity <span>(kWh)</span></label>
+            <input type="number" id="electricity" value="200" min="0" max="3000">
+          </div>
+          <div class="field">
+            <label>Energy source</label>
+            <select id="energySource">
+              <option value="grid_india">India Grid (coal-heavy)</option>
+              <option value="grid_renewables">Renewable-heavy Grid</option>
+              <option value="solar">Solar + Grid mix</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Monthly LPG cylinders <span>(14.2 kg each)</span></label>
+          <div class="slider-wrap">
+            <input type="range" id="lpg" min="0" max="6" value="1" step="0.5" oninput="document.getElementById('lpgVal').textContent=this.value">
+            <span class="slider-val" id="lpgVal">1</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Household size</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="houseSize" id="h1" value="1"><label for="h1">1</label>
+            <input type="radio" class="radio-pill" name="houseSize" id="h2" value="2"><label for="h2">2</label>
+            <input type="radio" class="radio-pill" name="houseSize" id="h3" value="3" checked><label for="h3">3</label>
+            <input type="radio" class="radio-pill" name="houseSize" id="h4" value="4"><label for="h4">4</label>
+            <input type="radio" class="radio-pill" name="houseSize" id="h5" value="5"><label for="h5">5+</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Air conditioning usage</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="ac" id="ac1" value="heavy" checked><label for="ac1">Heavy (daily)</label>
+            <input type="radio" class="radio-pill" name="ac" id="ac2" value="moderate"><label for="ac2">Moderate</label>
+            <input type="radio" class="radio-pill" name="ac" id="ac3" value="rarely"><label for="ac3">Rarely</label>
+            <input type="radio" class="radio-pill" name="ac" id="ac4" value="never"><label for="ac4">Never</label>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="nextStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="nextStep(3)">Next: Diet →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step" id="step-3">
+      <div class="card">
+        <div class="card-title"><span>🍽️</span> Food & Diet</div>
+        <div class="field">
+          <label>Your diet type</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="diet" id="d1" value="vegan"><label for="d1">🌱 Vegan</label>
+            <input type="radio" class="radio-pill" name="diet" id="d2" value="vegetarian" checked><label for="d2">🥦 Vegetarian</label>
+            <input type="radio" class="radio-pill" name="diet" id="d3" value="pescatarian"><label for="d3">🐟 Pescatarian</label>
+            <input type="radio" class="radio-pill" name="diet" id="d4" value="omnivore"><label for="d4">🍖 Meat-eater</label>
+            <input type="radio" class="radio-pill" name="diet" id="d5" value="heavy_meat"><label for="d5">🥩 Heavy Meat</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Beef / mutton servings per week</label>
+          <div class="slider-wrap">
+            <input type="range" id="beefServings" min="0" max="21" value="3" oninput="document.getElementById('bsVal').textContent=this.value">
+            <span class="slider-val" id="bsVal">3</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Food waste level</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="waste" id="w1" value="low"><label for="w1">♻️ Low</label>
+            <input type="radio" class="radio-pill" name="waste" id="w2" value="medium" checked><label for="w2">🗑️ Medium</label>
+            <input type="radio" class="radio-pill" name="waste" id="w3" value="high"><label for="w3">❌ High</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Buy local / seasonal produce?</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="local" id="l1" value="always"><label for="l1">Always</label>
+            <input type="radio" class="radio-pill" name="local" id="l2" value="sometimes" checked><label for="l2">Sometimes</label>
+            <input type="radio" class="radio-pill" name="local" id="l3" value="rarely"><label for="l3">Rarely</label>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="nextStep(2)">← Back</button>
+        <button class="btn btn-primary" onclick="nextStep(4)">Next: Lifestyle →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step" id="step-4">
+      <div class="card">
+        <div class="card-title"><span>🛍️</span> Shopping & Lifestyle</div>
+        <div class="field">
+          <label>Monthly clothing spend <span>(₹)</span></label>
+          <div class="slider-wrap">
+            <input type="range" id="clothing" min="0" max="20000" value="2000" step="500" oninput="document.getElementById('clVal').textContent='₹'+this.value">
+            <span class="slider-val" id="clVal">₹2000</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Electronics purchased per year</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="electronics" id="e1" value="0"><label for="e1">None</label>
+            <input type="radio" class="radio-pill" name="electronics" id="e2" value="1" checked><label for="e2">1</label>
+            <input type="radio" class="radio-pill" name="electronics" id="e3" value="2"><label for="e3">2–3</label>
+            <input type="radio" class="radio-pill" name="electronics" id="e4" value="4"><label for="e4">4+</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Daily streaming / screen hours</label>
+          <div class="slider-wrap">
+            <input type="range" id="streaming" min="0" max="16" value="4" oninput="document.getElementById('stVal').textContent=this.value+'h'">
+            <span class="slider-val" id="stVal">4h</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Do you recycle or compost?</label>
+          <div class="radio-group">
+            <input type="radio" class="radio-pill" name="recycle" id="r1" value="yes"><label for="r1">Yes ♻️</label>
+            <input type="radio" class="radio-pill" name="recycle" id="r2" value="sometimes"><label for="r2">Sometimes</label>
+            <input type="radio" class="radio-pill" name="recycle" id="r3" value="no" checked><label for="r3">No</label>
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="nextStep(3)">← Back</button>
+        <button class="btn btn-primary" onclick="calculate()">🌍 Calculate My Footprint</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADER -->
+  <div class="calculating" id="calculating">
+    <div class="spin"></div>
+    <p style="color:var(--mint);font-size:1rem;">Analysing your emissions…</p>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div class="result-hero">
+      <h2>Your Annual Carbon Footprint</h2>
+      <div class="total-co2" id="totalCo2">—</div>
+      <div style="margin-top:4px;color:rgba(244,240,230,.42);font-size:.85rem;">tonnes CO₂ equivalent / year</div>
+      <div class="result-verdict" id="verdict"></div>
+      <div class="compare-bar-wrap" style="max-width:480px;margin:26px auto 0">
+        <div class="compare-bar-label">You vs. global averages</div>
+        <div class="compare-row"><span>🟢 You</span><span id="youLabel">—</span></div>
+        <div class="compare-bar"><div class="compare-fill bar-you" id="barYou" style="width:0%"></div></div>
+        <div class="compare-row"><span>🟡 India avg (1.9 t)</span><span>1.9 t</span></div>
+        <div class="compare-bar"><div class="compare-fill bar-india" id="barIndia" style="width:0%"></div></div>
+        <div class="compare-row"><span>🔴 World avg (4.7 t)</span><span>4.7 t</span></div>
+        <div class="compare-bar"><div class="compare-fill bar-world" id="barWorld" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="breakdown-grid" id="breakdownGrid"></div>
+    <div class="chart-section">
+      <h3>Emissions Breakdown</h3>
+      <canvas id="donutCanvas" width="160" height="160"></canvas>
+      <div class="donut-legend" id="donutLegend"></div>
+    </div>
+    <div class="tips-section">
+      <h3>🌱 Personalised Reduction Tips</h3>
+      <div id="tipsList"></div>
+    </div>
+    <button class="btn btn-secondary recalc-btn" onclick="recalculate()">← Recalculate</button>
+  </div>
+</div>
+
+<footer><p>Emission factors from <a href="https://ourworldindata.org/" target="_blank">Our World in Data</a>, IEA & IPCC AR6 &nbsp;·&nbsp; EcoTrace © 2025</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   THREE.JS — 3D EARTH + CARBON SMOKE
+═══════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('bg3d');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x000508, 1);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.01, 1000);
+  camera.position.z = 3.4;
+
+  /* LIGHTS */
+  scene.add(new THREE.AmbientLight(0x091826, 2.5));
+  const sun = new THREE.DirectionalLight(0xfff2cc, 3.0);
+  sun.position.set(5, 2, 4); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x2255cc, 0.5);
+  rim.position.set(-4, -1, -3); scene.add(rim);
+
+  /* STARS */
+  (function () {
+    const n = 5000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const r = 90 + Math.random() * 160;
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+      pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+      pos[i*3+1] = r * Math.sin(ph) * Math.sin(th);
+      pos[i*3+2] = r * Math.cos(ph);
+      const t = Math.random();
+      if (t < 0.65) { col[i*3]=1;    col[i*3+1]=1;    col[i*3+2]=1; }
+      else if (t < 0.82) { col[i*3]=0.75; col[i*3+1]=0.87; col[i*3+2]=1; }
+      else { col[i*3]=1; col[i*3+1]=0.95; col[i*3+2]=0.65; }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color',    new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+      size: 0.22, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.85
+    })));
+  })();
+
+  /* EARTH GROUP (axial tilt 23.5°) */
+  const earthGroup = new THREE.Group();
+  earthGroup.rotation.z = THREE.MathUtils.degToRad(23.5);
+  scene.add(earthGroup);
+
+  /* PROCEDURAL EARTH TEXTURE */
+  function makeEarthTex() {
+    const W = 1024, H = 512, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const x = cv.getContext('2d');
+    const og = x.createLinearGradient(0, 0, 0, H);
+    og.addColorStop(0,    '#02080f'); og.addColorStop(0.18, '#041525');
+    og.addColorStop(0.5,  '#072b4a'); og.addColorStop(0.82, '#041525');
+    og.addColorStop(1,    '#02080f');
+    x.fillStyle = og; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 320; i++) {
+      const px = Math.random()*W, py = 60 + Math.random()*(H-120), r = 8+Math.random()*32;
+      const g = x.createRadialGradient(px,py,0,px,py,r);
+      g.addColorStop(0,'rgba(18,80,165,0.12)'); g.addColorStop(1,'rgba(0,0,0,0)');
+      x.fillStyle=g; x.beginPath(); x.arc(px,py,r,0,Math.PI*2); x.fill();
+    }
+    const lands = [
+      {c:'#1c4418', s:[[255,210,112,138,-0.18],[238,178,68,58,0.08],[355,192,58,68,0.1]]},
+      {c:'#255220', s:[[340,390,58,128,0.12],[326,435,46,58,0.05]]},
+      {c:'#2e6028', s:[[626,202,72,88,0.08],[608,228,50,58,-0.1]]},
+      {c:'#356828', s:[[676,360,86,152,0.1],[658,290,52,62,0.05]]},
+      {c:'#1e4814', s:[[916,232,195,135,-0.06],[1048,262,108,92,0.04],[866,288,68,78,0.1]]},
+      {c:'#786010', s:[[1172,432,80,60,0.08]]},
+      {c:'#225218', s:[[148,298,32,48,0.2],[1356,258,38,52,0.1]]},
+    ];
+    lands.forEach(({c,s}) => {
+      s.forEach(([cx,cy,rx,ry,ang]) => {
+        x.fillStyle = c;
+        x.save(); x.translate(cx,cy); x.rotate(ang);
+        x.beginPath(); x.ellipse(0,0,rx,ry,0,0,Math.PI*2); x.fill(); x.restore();
+        for (let d = 0; d < 5; d++) {
+          x.fillStyle = c; x.save();
+          x.translate(cx+(Math.random()-.5)*rx*.8, cy+(Math.random()-.5)*ry*.6);
+          x.rotate(Math.random()*Math.PI);
+          x.beginPath(); x.ellipse(0,0,rx*.32,ry*.26,0,0,Math.PI*2); x.fill(); x.restore();
+        }
+      });
+    });
+    const iN = x.createLinearGradient(0,0,0,72);
+    iN.addColorStop(0,'rgba(195,220,240,1)'); iN.addColorStop(1,'rgba(195,220,240,0)');
+    x.fillStyle=iN; x.fillRect(0,0,W,72);
+    const iS = x.createLinearGradient(0,H-62,0,H);
+    iS.addColorStop(0,'rgba(205,228,245,0)'); iS.addColorStop(1,'rgba(205,228,245,1)');
+    x.fillStyle=iS; x.fillRect(0,H-62,W,62);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  /* CLOUD TEXTURE */
+  function makeCloudTex() {
+    const cv = document.createElement('canvas'); cv.width=512; cv.height=256;
+    const x = cv.getContext('2d'); x.clearRect(0,0,512,256);
+    for (let i = 0; i < 80; i++) {
+      const cx=Math.random()*512, cy=Math.random()*256, r=14+Math.random()*44;
+      const g = x.createRadialGradient(cx,cy,0,cx,cy,r);
+      g.addColorStop(0,'rgba(255,255,255,0.42)'); g.addColorStop(.5,'rgba(245,248,255,0.18)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      x.fillStyle=g; x.beginPath(); x.arc(cx,cy,r,0,Math.PI*2); x.fill();
+    }
+    return new THREE.CanvasTexture(cv);
+  }
+
+  /* SMOKE SPRITE */
+  function makeSmokeSprite() {
+    const cv = document.createElement('canvas'); cv.width=128; cv.height=128;
+    const x = cv.getContext('2d');
+    const g = x.createRadialGradient(64,64,0,64,64,64);
+    g.addColorStop(0,   'rgba(75,62,52,0.95)');
+    g.addColorStop(0.28,'rgba(55,46,38,0.7)');
+    g.addColorStop(0.62,'rgba(36,28,22,0.35)');
+    g.addColorStop(1,   'rgba(18,14,10,0)');
+    x.fillStyle=g; x.fillRect(0,0,128,128);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  /* BUILD EARTH */
+  const earthMat = new THREE.MeshPhongMaterial({
+    map: makeEarthTex(),
+    specular: new THREE.Color(0x153050), shininess: 14,
+    emissive: new THREE.Color(0x020a15), emissiveIntensity: 0.22,
+  });
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 72, 72), earthMat);
+  earthGroup.add(earth);
+
+  // Try HD texture on deploy
+  new THREE.TextureLoader().load(
+    'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_atmos_2048.jpg',
+    t => { earthMat.map = t; earthMat.needsUpdate = true; },
+    undefined, () => {}
+  );
+
+  // Clouds
+  const cloudMat = new THREE.MeshPhongMaterial({
+    map: makeCloudTex(), alphaMap: makeCloudTex(),
+    transparent: true, opacity: 0.52, depthWrite: false, shininess: 2,
+  });
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.018, 48, 48), cloudMat);
+  earthGroup.add(clouds);
+
+  // Atmosphere glow layers
+  [[1.07, 0x2277ff, 0.08], [1.14, 0x1144dd, 0.042], [1.25, 0x0033bb, 0.020]]
+    .forEach(([r, color, op]) => earthGroup.add(new THREE.Mesh(
+      new THREE.SphereGeometry(r, 32, 32),
+      new THREE.MeshBasicMaterial({ color, transparent:true, opacity:op, blending:THREE.AdditiveBlending, depthWrite:false })
+    )));
+
+  /* CARBON SMOKE SYSTEMS */
+  function buildSmoke(count, rMin, rMax, pSize, opacity) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const data = [];
+    for (let i = 0; i < count; i++) {
+      const phi  = Math.random() * Math.PI * 2;
+      const cosT = Math.random() * 2 - 1;
+      const sinT = Math.sqrt(1 - cosT * cosT);
+      const r    = rMin + Math.random() * (rMax - rMin) * 0.55;
+      pos[i*3] = r*sinT*Math.cos(phi); pos[i*3+1] = r*sinT*Math.sin(phi); pos[i*3+2] = r*cosT;
+      data.push({ phi, cosT, sinT, r, rMin, rMax,
+        speed: 0.0006 + Math.random() * 0.0025,
+        dPhi:  (Math.random() - 0.5) * 0.0022,
+        dCosT: (Math.random() - 0.5) * 0.0010,
+      });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: makeSmokeSprite(), size: pSize, transparent: true, opacity,
+      blending: THREE.NormalBlending, depthWrite: false, sizeAttenuation: true,
+      color: 0x2a1e14,
+    });
+    return { mesh: new THREE.Points(geo, mat), geo, data };
+  }
+
+  const smk1 = buildSmoke(400, 1.12, 2.3,  0.21, 0.52);
+  const smk2 = buildSmoke(150, 2.0,  3.3,  0.34, 0.23);
+  const smk3 = buildSmoke(70,  3.1,  4.8,  0.48, 0.13);
+  [smk1, smk2, smk3].forEach(s => scene.add(s.mesh));
+
+  /* MOUSE PARALLAX */
+  const mPos = {x:0,y:0}, mTgt = {x:0,y:0};
+  window.addEventListener('mousemove', e => {
+    mTgt.x = (e.clientX / window.innerWidth  - 0.5) * 2;
+    mTgt.y = (e.clientY / window.innerHeight - 0.5) * 2;
+  });
+
+  /* ANIMATE */
+  const clock = new THREE.Clock();
+  let frame = 0;
+
+  function tickSmoke(sys) {
+    const arr = sys.geo.attributes.position.array;
+    sys.data.forEach((d, i) => {
+      d.r    += d.speed;
+      d.phi  += d.dPhi;
+      d.cosT = Math.max(-1, Math.min(1, d.cosT + d.dCosT));
+      d.sinT = Math.sqrt(1 - d.cosT * d.cosT);
+      if (d.r > d.rMax) {
+        d.r    = d.rMin;
+        d.phi  = Math.random() * Math.PI * 2;
+        d.cosT = Math.random() * 2 - 1;
+        d.sinT = Math.sqrt(1 - d.cosT * d.cosT);
+      }
+      arr[i*3] = d.r*d.sinT*Math.cos(d.phi);
+      arr[i*3+1] = d.r*d.sinT*Math.sin(d.phi);
+      arr[i*3+2] = d.r*d.cosT;
+    });
+    sys.geo.attributes.position.needsUpdate = true;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    frame++;
+
+    earth.rotation.y  = t * 0.07;
+    clouds.rotation.y = t * 0.094;
+
+    tickSmoke(smk1);
+    tickSmoke(smk2);
+    if (frame % 3 === 0) tickSmoke(smk3);
+
+    mPos.x += (mTgt.x - mPos.x) * 0.035;
+    mPos.y += (mTgt.y - mPos.y) * 0.035;
+
+    camera.position.x = Math.sin(t * 0.022) * 0.28 + mPos.x * 0.42;
+    camera.position.y = Math.sin(t * 0.016) * 0.14 - mPos.y * 0.24;
+    camera.position.z = 3.4;
+    camera.lookAt(0, 0, 0);
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+
+<script>
+/* ═══════════════════════════════════════
+   CALCULATOR LOGIC
+═══════════════════════════════════════ */
+const EF = {
+  transport:{car_petrol:0.21,car_diesel:0.17,car_ev:0.07,bike:0.11,public:0.04,cycle:0},
+  fShort:255, fLong:1620,
+  elec:{grid_india:0.82,grid_renewables:0.12,solar:0.30},
+  lpg:29.5,
+  ac:{heavy:480,moderate:240,rarely:60,never:0},
+  diet:{vegan:1500,vegetarian:1700,pescatarian:2000,omnivore:2500,heavy_meat:3300},
+  beef:6.0, waste:{low:0,medium:100,high:300}, local:{always:-150,sometimes:0,rarely:80},
+  cloth:9.5, elecItem:300, stream:0.036,
+  recycle:{yes:-200,sometimes:-80,no:0},
+};
+let bd = {};
+function getR(n,d){const e=document.querySelector(`input[name="${n}"]:checked`);return e?e.value:d}
+function getN(id,d=0){const e=document.getElementById(id);return e?parseFloat(e.value)||0:d}
+
+function calculate(){
+  document.getElementById('questionnaire').style.display='none';
+  document.getElementById('calculating').style.display='block';
+  setTimeout(()=>{
+    document.getElementById('calculating').style.display='none';
+    runCalc();
+    document.getElementById('results').style.display='block';
+    window.scrollTo({top:0,behavior:'smooth'});
+  },1900);
+}
+function runCalc(){
+  const tr=getR('transport','public'),dk=getN('driveKm',150),fs=getN('flightsShort',2),fl=getN('flightsLong',1);
+  bd.transport=Math.round(dk*52*(EF.transport[tr]||0.1)+fs*EF.fShort+fl*EF.fLong);
+  const kw=getN('electricity',200),src=getR('energySource','grid_india'),lpg=getN('lpg',1),hs=parseFloat(getR('houseSize','3')),ac=getR('ac','moderate');
+  bd.energy=Math.round(kw*12*EF.elec[src]/hs+lpg*12*EF.lpg/hs+EF.ac[ac]);
+  const diet=getR('diet','vegetarian'),beef=getN('beefServings',3),waste=getR('waste','medium'),local=getR('local','sometimes');
+  bd.diet=Math.round(EF.diet[diet]+beef*52*EF.beef+EF.waste[waste]+EF.local[local]);
+  const cl=getN('clothing',2000),el=parseFloat(getR('electronics','1')),st=getN('streaming',4),rec=getR('recycle','no');
+  bd.lifestyle=Math.round((cl/1000)*12*EF.cloth+el*EF.elecItem+st*365*EF.stream+EF.recycle[rec]);
+  const kg=bd.transport+bd.energy+bd.diet+bd.lifestyle;
+  renderResults((kg/1000).toFixed(2),kg);
+}
+function renderResults(totalT,totalKg){
+  const v=parseFloat(totalT),co2El=document.getElementById('totalCo2');
+  co2El.innerHTML=`${totalT} <span class="co2-unit">t CO₂e</span>`;
+  if(v<2){co2El.style.color='var(--mint)';document.getElementById('verdict').className='result-verdict verdict-low';document.getElementById('verdict').textContent='🌟 Below India average — Excellent!'}
+  else if(v<5){co2El.style.color='var(--sand)';document.getElementById('verdict').className='result-verdict verdict-mid';document.getElementById('verdict').textContent='⚠️ Moderate — Room to improve'}
+  else{co2El.style.color='#f4a28c';document.getElementById('verdict').className='result-verdict verdict-high';document.getElementById('verdict').textContent='🔥 High — Take action now'}
+  document.getElementById('youLabel').textContent=totalT+' t';
+  const MAX=10;
+  setTimeout(()=>{
+    document.getElementById('barYou').style.width=Math.min(v/MAX*100,100)+'%';
+    document.getElementById('barIndia').style.width=Math.min(1.9/MAX*100,100)+'%';
+    document.getElementById('barWorld').style.width=Math.min(4.7/MAX*100,100)+'%';
+  },100);
+  const icons={transport:'🚗',energy:'⚡',diet:'🥗',lifestyle:'🛍️'};
+  const lbls={transport:'Transport',energy:'Home Energy',diet:'Food & Diet',lifestyle:'Lifestyle'};
+  document.getElementById('breakdownGrid').innerHTML=Object.entries(bd).map(([k,kg])=>
+    `<div class="breakdown-card"><span class="bicon">${icons[k]}</span><div class="bval">${(kg/1000).toFixed(2)} t</div><div class="blabel">${lbls[k]}</div></div>`).join('');
+  drawDonut(); renderTips();
+}
+const DC=['#40916c','#74c69d','#ee9b00','#ca6702'];
+function drawDonut(){
+  const cv=document.getElementById('donutCanvas'),ctx=cv.getContext('2d');
+  const vals=Object.values(bd),tot=vals.reduce((a,b)=>a+b,0)||1;
+  const lbls=['Transport','Home Energy','Diet','Lifestyle'];
+  let st=-Math.PI/2; ctx.clearRect(0,0,160,160);
+  vals.forEach((v,i)=>{const sw=(v/tot)*Math.PI*2;ctx.beginPath();ctx.moveTo(80,80);ctx.arc(80,80,72,st,st+sw);ctx.fillStyle=DC[i];ctx.fill();st+=sw;});
+  ctx.beginPath();ctx.arc(80,80,44,0,Math.PI*2);ctx.fillStyle='#000508';ctx.fill();
+  document.getElementById('donutLegend').innerHTML=vals.map((v,i)=>
+    `<div class="legend-item"><div class="legend-dot" style="background:${DC[i]}"></div><span>${lbls[i]}</span><span style="margin-left:auto;font-weight:600;color:var(--mint)">${((v/tot)*100).toFixed(0)}%</span></div>`).join('');
+}
+function renderTips(){
+  const tr=getR('transport','public'),diet=getR('diet','vegetarian'),ac=getR('ac','moderate'),rec=getR('recycle','no'),fl=getN('flightsLong',0);
+  const tips=[];
+  if(['car_petrol','car_diesel'].includes(tr))tips.push({i:'🚲',t:'Switch to Active Commute',d:'Cycling or walking for trips under 5 km cuts transport emissions entirely and improves health.',s:'Save ~0.4–1.2 t/year'});
+  if(fl>0)tips.push({i:'✈️',t:'Reduce or Offset Flights',d:'Each long-haul flight emits ~1.6 t CO₂. Consider train alternatives or verified carbon offset programmes.',s:'Save 1.6 t per flight avoided'});
+  if(getR('energySource','grid_india')==='grid_india')tips.push({i:'☀️',t:'Install Rooftop Solar',d:'India receives 300+ sunny days/year. Solar can cut electricity emissions 70–90% with ~6 year payback.',s:'Save 0.5–1.5 t/year'});
+  if(['omnivore','heavy_meat'].includes(diet))tips.push({i:'🥗',t:'Reduce Red Meat',d:'Beef produces 60× more emissions than lentils per gram protein. One meat-free day/week saves 15%.',s:'Save 0.3–0.8 t/year'});
+  if(ac==='heavy')tips.push({i:'🌡️',t:'Optimise Air Conditioning',d:'Set AC to 24–26°C (saves 6% per degree). Use ceiling fans and service filters every 3 months.',s:'Save ~200 kg/year'});
+  if(rec!=='yes')tips.push({i:'♻️',t:'Start Recycling & Composting',d:'Composting cuts methane from landfill. Recycling 1 tonne of plastic saves ~1.5 t CO₂e.',s:'Save 150–300 kg/year'});
+  tips.push({i:'💡',t:'Switch to LED Lighting',d:'LEDs use 75% less energy than incandescent bulbs. Full home switch saves ₹2,000+ per year.',s:'Save 50–150 kg/year'});
+  tips.push({i:'🌳',t:'Support Reforestation',d:'A mature tree absorbs ~22 kg CO₂/year. Support Green India Mission or Tree-Nation.',s:'21 trees offset ~1 t/year'});
+  document.getElementById('tipsList').innerHTML=tips.slice(0,6).map(({i,t,d,s})=>
+    `<div class="tip-item"><span class="tip-icon">${i}</span><div class="tip-body"><strong>${t}</strong><p>${d}</p><span class="tip-save">💚 ${s}</span></div></div>`).join('');
+}
+function nextStep(n){
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+  document.getElementById(`step-${n}`).classList.add('active');
+  document.querySelectorAll('.progress-labels span').forEach((s,i)=>s.classList.toggle('active',i<n));
+  document.getElementById('progressFill').style.width=(n*25)+'%';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function recalculate(){
+  document.getElementById('results').style.display='none';
+  document.getElementById('questionnaire').style.display='block';
+  nextStep(1);window.scrollTo({top:0,behavior:'smooth'});
+}
+</script>
+</body>
+</html>
